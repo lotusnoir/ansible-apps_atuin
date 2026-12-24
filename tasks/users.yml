@@ -41,6 +41,7 @@
         group: "{{ __atuin_gid }}"
         mode: "0644"
         force: false
+      register: __atuin_rc
       when: __atuin_shell in ['bash', 'zsh']
 
     - name: Download bash-preexec.sh
@@ -78,16 +79,18 @@
         insertafter: EOF
       when:
         - __atuin_shell == 'bash'
-        - not (ansible_check_mode and (__atuin_preexec is changed or __atuin_preexec_local is changed))
+        - not (ansible_check_mode and (__atuin_rc is changed or __atuin_preexec is changed or __atuin_preexec_local is changed))
 
     - name: Add atuin init to shell rc file
       ansible.builtin.lineinfile:
         path: "{{ __atuin_home }}/.{{ __atuin_shell }}rc"
-        line: 'eval "$(atuin init {{ __atuin_shell }})"'
+        regexp: 'atuin init {{ __atuin_shell }}\)"$'
+        # The PATH given by sudo on EL8 and EL9 has no /usr/local/bin
+        line: '[[ ":$PATH:" == *:{{ atuin_client_bin_dir }}:* ]] || PATH="$PATH:{{ atuin_client_bin_dir }}"; eval "$(atuin init {{ __atuin_shell }})"'
         insertafter: EOF
       when:
         - __atuin_shell in ['bash', 'zsh']
-        - not (ansible_check_mode and (__atuin_preexec is changed or __atuin_preexec_local is changed))
+        - not (ansible_check_mode and (__atuin_rc is changed or __atuin_preexec is changed or __atuin_preexec_local is changed))
 
     - name: Check if fish config exists
       ansible.builtin.stat:
